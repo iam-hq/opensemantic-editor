@@ -1,4 +1,5 @@
 const DIALECT_OPTIONS = [
+  { id: 'OSSIE_SQL_2026', name: 'Ossie SQL 2026' },
   { id: 'ANSI_SQL', name: 'ANSI SQL' },
   { id: 'trino', name: 'Trino' },
   { id: 'spark', name: 'Spark' },

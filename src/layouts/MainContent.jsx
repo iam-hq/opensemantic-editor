@@ -8,6 +8,7 @@ import { useEditorStore } from "../store.js";
 import YamlParseErrorPage from "../components/features/code/YamlParseErrorPage.jsx";
 import { ErrorBoundary } from "../components/error/index.js";
 import ResizeDivider from "../components/ui/ResizeDivider.jsx";
+import { getCompatibility, getSchemaUrl } from '../utils/compatibility.js';
 
 const MainContent = () => {
     const isPreviewVisible = useEditorStore((state) => state.isPreviewVisible);
@@ -16,8 +17,10 @@ const MainContent = () => {
     const setView = useEditorStore((state) => state.setView);
     const yamlParseError = useEditorStore((state) => state.yamlParseError);
 
-    const schemaUrl = useEditorStore((state) => state.schemaUrl) ||
-        'https://raw.githubusercontent.com/open-semantic-interchange/OSI/refs/heads/main/core-spec/osi-schema.json';
+    const schemaOverride = useEditorStore((state) => state.schemaOverrideUrl);
+    const yamlParts = useEditorStore((state) => state.yamlParts);
+    const compatibility = getCompatibility(yamlParts);
+    const schemaUrl = schemaOverride || getSchemaUrl(yamlParts);
 
     const editorRef = useRef(null);
 
@@ -44,7 +47,12 @@ const MainContent = () => {
                     <div className={currentView === 'yaml' ? 'h-full' : 'hidden'}>
                         <YamlEditor ref={editorRef} schemaUrl={schemaUrl} />
                     </div>
-                    {currentView === 'diagram' && (
+                    {currentView === 'diagram' && !compatibility.supportsForm && (
+                        <div className="m-6 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+                            Version {compatibility.version || 'unknown'} is newer or unsupported. Use YAML view to edit it; form and diagram editing are disabled to preserve unrecognized fields.
+                        </div>
+                    )}
+                    {currentView === 'diagram' && compatibility.supportsForm && (
                         yamlParseError ? (
                             <YamlParseErrorPage onSwitchToYaml={() => {
                                 setView('yaml');
@@ -57,7 +65,12 @@ const MainContent = () => {
                             </ErrorBoundary>
                         )
                     )}
-                    {currentView === 'form' && (
+                    {currentView === 'form' && !compatibility.supportsForm && (
+                        <div className="m-6 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+                            Version {compatibility.version || 'unknown'} is newer or unsupported. Use YAML view to edit it; form and diagram editing are disabled to preserve unrecognized fields.
+                        </div>
+                    )}
+                    {currentView === 'form' && compatibility.supportsForm && (
                         yamlParseError ? (
                             <YamlParseErrorPage onSwitchToYaml={() => {
                                 setView('yaml');

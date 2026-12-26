@@ -60,7 +60,7 @@ const SemanticModelPreview = () => {
 
             {/* Version */}
             <div className="mb-4">
-                <span className="text-xs font-medium text-gray-500">OSI Version: </span>
+                <span className="text-xs font-medium text-gray-500">Specification Version: </span>
                 <span className="text-xs text-gray-900">{yamlParts.version || 'N/A'}</span>
             </div>
 
@@ -85,7 +85,7 @@ const SemanticModelPreview = () => {
                                         <div className="px-3 py-2 bg-gray-50 border-b border-gray-200">
                                             <div className="flex items-center justify-between">
                                                 <span className="text-xs font-semibold text-gray-900">{dataset.name}</span>
-                                                {dataset.source && <span className="text-xs text-gray-500">Source: {dataset.source}</span>}
+                                                {dataset.source && <span className="text-xs text-gray-500">Source: {typeof dataset.source === 'string' ? dataset.source : dataset.source.identifier?.join('.')}</span>}
                                             </div>
                                             {dataset.description && <p className="text-xs text-gray-500 mt-0.5">{dataset.description}</p>}
                                         </div>

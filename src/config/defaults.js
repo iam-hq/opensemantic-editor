@@ -1,1 +1,1 @@
-export const DEFAULT_SCHEMA_URL = 'https://raw.githubusercontent.com/open-semantic-interchange/OSI/refs/heads/main/core-spec/osi-schema.json';
+export { OSI_01_SCHEMA_URL as DEFAULT_SCHEMA_URL } from '../utils/compatibility.js';

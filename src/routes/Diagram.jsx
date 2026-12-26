@@ -11,7 +11,6 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import '../components/diagram/DiagramStyles.css';
-import { parseYaml, stringifyYaml } from '../utils/yaml.js';
 import { useEditorStore } from '../store.js';
 import DatasetNode from '../components/diagram/DatasetNode.jsx';
 import { useLocation } from 'react-router-dom';
@@ -54,8 +53,8 @@ const clearDiagramPositions = (modelName) => {
 };
 
 const DiagramViewInner = () => {
-  const yaml = useEditorStore((state) => state.yaml);
-  const setYaml = useEditorStore((state) => state.setYaml);
+  const parsedData = useEditorStore((state) => state.yamlParts);
+  const setYamlParts = useEditorStore((state) => state.setYamlParts);
 
   const nodeTypes = useMemo(() => ({
     datasetNode: DatasetNode,
@@ -73,16 +72,6 @@ const DiagramViewInner = () => {
   // Track selected field for drawer
   const [selectedField, setSelectedField] = useState(null);
 
-  // Parse data from YAML
-  const parsedData = useMemo(() => {
-    if (!yaml?.trim()) return null;
-    try {
-      return parseYaml(yaml);
-    } catch {
-      return null;
-    }
-  }, [yaml]);
-
   const semanticModel = parsedData?.semantic_model?.[0];
   const modelName = semanticModel?.name || null;
   const datasets = semanticModel?.datasets || [];
@@ -98,8 +87,8 @@ const DiagramViewInner = () => {
         ...updates,
       }],
     };
-    setYaml(stringifyYaml(newData));
-  }, [parsedData, semanticModel, setYaml]);
+    setYamlParts(newData);
+  }, [parsedData, semanticModel, setYamlParts]);
 
   // Handle node changes — debounce-save positions to localStorage
   const handleNodesChange = useCallback((changes) => {

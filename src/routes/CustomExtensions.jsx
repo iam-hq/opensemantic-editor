@@ -3,12 +3,16 @@ import { useShallow } from "zustand/react/shallow";
 import ValidatedInput from '../components/ui/ValidatedInput.jsx';
 
 const CustomExtensions = () => {
-    const extensions = useEditorStore(useShallow((state) => state.getValue('semantic_model[0].custom_extensions'))) || [];
+    const { extensions, version } = useEditorStore(useShallow((state) => ({
+        extensions: state.getValue('semantic_model[0].custom_extensions') || [],
+        version: state.getValue('version'),
+    })));
     const setValue = useEditorStore((state) => state.setValue);
     const basePath = 'semantic_model[0].custom_extensions';
+    const usesObjectData = version === '0.3.0.dev0';
 
     const handleAdd = () => {
-        const updated = [...extensions, { vendor_name: '', data: '{}' }];
+        const updated = [...extensions, { vendor_name: '', data: usesObjectData ? {} : '{}' }];
         setValue(basePath, updated);
     };
 
@@ -56,8 +60,19 @@ const CustomExtensions = () => {
                                         <div>
                                             <label className="block text-xs font-medium leading-4 text-gray-900 mb-1">Data (JSON)</label>
                                             <textarea
-                                                value={ext.data || ''}
-                                                onChange={(e) => setValue(`${extPath}.data`, e.target.value)}
+                                                value={typeof ext.data === 'string' ? ext.data : JSON.stringify(ext.data || {}, null, 2)}
+                                                onChange={(e) => {
+                                                    if (!usesObjectData) {
+                                                        setValue(`${extPath}.data`, e.target.value);
+                                                        return;
+                                                    }
+                                                    try {
+                                                        const data = JSON.parse(e.target.value);
+                                                        setValue(`${extPath}.data`, data);
+                                                    } catch {
+                                                        setValue(`${extPath}.data`, e.target.value);
+                                                    }
+                                                }}
                                                 rows={4}
                                                 className="block w-full rounded-md border-0 py-1.5 pl-2 pr-3 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 text-xs leading-4 font-mono"
                                                 placeholder='{"key": "value"}'

@@ -1,16 +1,18 @@
 # Open Semantic Editor
 
-A web-based editor for creating and managing semantic models using the [Open Semantic Interchange (OSI)](https://github.com/open-semantic-interchange/OSI) standard.
+A web-based editor for creating and managing semantic models using Ossie and legacy Open Semantic Interchange (OSI) formats.
 
 ## Features
 
-- **Open Semantic Interchange**: OSI is the open standard for semantic models.
+- **Ossie and OSI compatibility**: Edit legacy Ossie 0.1.x documents and Apache Ossie `0.3.0.dev0` documents. The editor normalizes both formats for the existing form and diagram tools, then serializes edits back to the document's versioned format.
 - **Editing Modes**:
   - **Visual Editor**: Define datasets and relationships using a visual interface
   - **Form Editor**: Get guided input with a simple form interface
   - **YAML Editor**: Edit semantic models directly in YAML format with code completion
 - **Preview**: Live preview of semantic models as HTML
 - **Validation**: Get instant feedback on your semantic models
+
+Documents using unregistered future versions remain available in the YAML editor. Form and diagram editing are disabled for those versions to avoid modifying fields the editor does not understand.
 
 ## Usage
 

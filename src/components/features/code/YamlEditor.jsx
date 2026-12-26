@@ -50,8 +50,9 @@ const YamlEditor = forwardRef(({ schemaUrl }, ref) => {
     };
 
     useEffect(() => {
+        const controller = new AbortController();
         if (schemaUrl && schemaUrl.trim()) {
-            fetch(schemaUrl)
+            fetch(schemaUrl, { signal: controller.signal })
                 .then(response => {
                     if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
                     return response.json();
@@ -62,6 +63,7 @@ const YamlEditor = forwardRef(({ schemaUrl }, ref) => {
                     setSchemaInfo(schemaUrl, schemaData);
                 })
                 .catch(error => {
+                    if (controller.signal.aborted) return;
                     setSchemaError(`Failed to load schema: ${error.message}`);
                     setFetchedSchema(null);
                     setSchemaInfo(schemaUrl, null);
@@ -71,6 +73,7 @@ const YamlEditor = forwardRef(({ schemaUrl }, ref) => {
             setSchemaError(null);
             setSchemaInfo(null, null);
         }
+        return () => controller.abort();
     }, [schemaUrl, setSchemaInfo]);
 
     const configureEditor = (monaco) => {

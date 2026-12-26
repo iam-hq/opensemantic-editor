@@ -5,7 +5,7 @@ import AIContextEditor from '../components/ui/AIContextEditor.jsx';
 import Combobox from '../components/ui/Combobox.jsx';
 import { useShallow } from "zustand/react/shallow";
 
-const VERSION_OPTIONS = ['0.1.1'];
+const VERSION_OPTIONS = ['0.1.1', '0.3.0.dev0'];
 
 const Overview = () => {
     const version = useEditorStore(useShallow((state) => state.getValue('version')));

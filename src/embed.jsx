@@ -8,6 +8,7 @@ import './index.css'
 import './components/diagram/DiagramStyles.css'
 import * as Yaml from "yaml";
 import { stringifyYaml } from './utils/yaml.js';
+import { normalizeDocument, serializeDocument } from './utils/compatibility.js';
 
 let activeEditorInstance = null;
 let globalEditorStore = null;
@@ -15,7 +16,7 @@ let globalEditorStore = null;
 const DEFAULT_CONFIG = {
     container: '#opensemantic-editor',
     yaml: 'version: "0.1.1"\nsemantic_model:\n  - name: "my_model"\n    datasets: []\n',
-    schemaUrl: 'https://raw.githubusercontent.com/open-semantic-interchange/OSI/refs/heads/main/core-spec/osi-schema.json',
+    schemaUrl: null,
     availableViews: ['yaml', 'form', 'diagram'],
     initialView: 'form',
     mode: 'SERVER',
@@ -32,8 +33,9 @@ function createConfiguredStore(config) {
         const actions = {
             setYaml: (newYaml) => {
                 try {
-                    const yamlParts = Yaml.parse(newYaml);
-                    set({ yaml: newYaml, isDirty: true, yamlParts, yamlParseError: null, yamlParseErrorPos: null });
+                    const parsed = Yaml.parse(newYaml);
+                    const { document: yamlParts, compatibility } = normalizeDocument(parsed);
+                    set({ yaml: newYaml, isDirty: true, yamlParts, compatibility, yamlParseError: null, yamlParseErrorPos: null });
                 } catch (e) {
                     set({ yaml: newYaml, isDirty: true, yamlParseError: extractParseErrorMessage(e), yamlParseErrorPos: extractParseErrorPos(e) });
                 }
@@ -45,7 +47,12 @@ function createConfiguredStore(config) {
             getValue: (path) => getValueWithPath(get().yamlParts, path),
             setValue: (path, value) => {
                 const newYamlParts = setValueWithPath(get().yamlParts, path, value);
-                set({ yamlParts: newYamlParts, yaml: stringifyYaml(newYamlParts), isDirty: true });
+                get().setYamlParts(newYamlParts);
+            },
+            setYamlParts: (yamlParts) => {
+                const sourceDocument = serializeDocument(yamlParts);
+                const { compatibility } = normalizeDocument(sourceDocument);
+                set({ yamlParts, yaml: stringifyYaml(sourceDocument), compatibility, isDirty: true });
             },
             clearSaveInfo: () => set({ lastSaveInfo: null }),
             addNotification: (notification) => {
@@ -60,7 +67,7 @@ function createConfiguredStore(config) {
             toggleWarnings: () => set((state) => ({ isWarningsVisible: !state.isWarningsVisible, isPreviewVisible: false })),
             setMarkers: (markers) => set({ markers }),
             setView: (view) => set({ currentView: view }),
-            setSchemaInfo: (schemaUrl, schemaData) => set({ schemaUrl, schemaData }),
+            setSchemaInfo: (schemaInfoUrl, schemaData) => set({ schemaInfoUrl, schemaData }),
             loadFromFile: async () => {
                 try {
                     const yamlContent = await storageBackend.loadYamlFile();
@@ -87,7 +94,8 @@ function createConfiguredStore(config) {
 
         return {
             yaml: config.yaml,
-            yamlParts: Yaml.parse(config.yaml),
+            yamlParts: normalizeDocument(Yaml.parse(config.yaml)).document,
+            compatibility: normalizeDocument(Yaml.parse(config.yaml)).compatibility,
             baselineYaml: config.yaml,
             isDirty: false,
             isPreviewVisible: config.showPreview,
@@ -98,7 +106,9 @@ function createConfiguredStore(config) {
             yamlParseErrorPos: null,
             pendingScrollToPos: null,
             currentView: config.initialView,
-            schemaUrl: config.schemaUrl,
+            schemaUrl: null,
+            schemaOverrideUrl: config.schemaUrl,
+            schemaInfoUrl: null,
             schemaData: null,
             yamlCursorLine: 1,
             lastSaveInfo: null,

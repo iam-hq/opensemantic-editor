@@ -2,7 +2,7 @@ import { useEditorStore } from '../../store.js';
 
 const WarningsPanel = ({ onMarkerClick }) => {
     const markers = useEditorStore((state) => state.markers);
-    const schemaUrl = useEditorStore((state) => state.schemaUrl);
+    const schemaUrl = useEditorStore((state) => state.schemaInfoUrl);
 
     const handleMarkerClick = (marker) => {
         if (onMarkerClick) onMarkerClick(marker.startLineNumber, marker.startColumn);

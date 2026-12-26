@@ -3,6 +3,7 @@ import { devtools, persist, createJSONStorage } from 'zustand/middleware'
 import { LocalFileStorageBackend } from './services/LocalFileStorageBackend.js'
 import * as Yaml from "yaml";
 import { stringifyYaml } from './utils/yaml.js';
+import { getSemanticModel, normalizeDocument, serializeDocument } from './utils/compatibility.js';
 
 let fileStorageBackend = new LocalFileStorageBackend();
 
@@ -62,16 +63,18 @@ export function defaultStoreConfig(set, get) {
   const actions = {
     setYaml: (newYaml) => {
       try {
-        const yamlParts = Yaml.parse(newYaml);
-        set({ yaml: newYaml, isDirty: true, yamlParts, yamlParseError: null, yamlParseErrorPos: null });
+        const parsed = Yaml.parse(newYaml);
+        const { document: yamlParts, compatibility } = normalizeDocument(parsed);
+        set({ yaml: newYaml, isDirty: true, yamlParts, compatibility, yamlParseError: null, yamlParseErrorPos: null });
       } catch (e) {
         set({ yaml: newYaml, isDirty: true, yamlParseError: extractParseErrorMessage(e), yamlParseErrorPos: extractParseErrorPos(e) });
       }
     },
     loadYaml: (newYaml) => {
       try {
-        const yamlParts = Yaml.parse(newYaml);
-        set({ yaml: newYaml, baselineYaml: newYaml, isDirty: false, yamlParts, yamlParseError: null, yamlParseErrorPos: null });
+        const parsed = Yaml.parse(newYaml);
+        const { document: yamlParts, compatibility } = normalizeDocument(parsed);
+        set({ yaml: newYaml, baselineYaml: newYaml, isDirty: false, yamlParts, compatibility, yamlParseError: null, yamlParseErrorPos: null });
       } catch {
         // NOOP
       }
@@ -79,7 +82,11 @@ export function defaultStoreConfig(set, get) {
     getValue: (path) => getValueWithPath(get().yamlParts, path),
     setValue: (path, value) => {
       const newYamlParts = setValueWithPath(get().yamlParts, path, value);
-      set({ yamlParts: newYamlParts, yaml: stringifyYaml(newYamlParts), isDirty: true })
+      get().setYamlParts(newYamlParts);
+    },
+    setYamlParts: (yamlParts) => {
+      const { compatibility } = normalizeDocument(serializeDocument(yamlParts));
+      set({ yamlParts, yaml: stringifyYaml(serializeDocument(yamlParts)), compatibility, isDirty: true });
     },
     clearSaveInfo: () => set({ lastSaveInfo: null }),
     addNotification: (notification) => {
@@ -110,14 +117,14 @@ export function defaultStoreConfig(set, get) {
     })),
     setMarkers: (markers) => set({ markers }),
     setView: (view) => set({ currentView: view }),
-    setSchemaInfo: (schemaUrl, schemaData) => set({ schemaUrl, schemaData }),
+    setSchemaInfo: (schemaInfoUrl, schemaData) => set({ schemaInfoUrl, schemaData }),
     loadFromFile: async (filename = null) => {
       try {
         const yamlContent = await fileStorageBackend.loadYamlFile(filename);
         let modelName = 'untitled';
         try {
           const parsed = Yaml.parse(yamlContent);
-          modelName = parsed?.semantic_model?.[0]?.name || 'untitled';
+          modelName = getSemanticModel(normalizeDocument(parsed).document)?.name || 'untitled';
         } catch { /* ignore */ }
 
         get().setYaml(yamlContent);
@@ -139,7 +146,8 @@ export function defaultStoreConfig(set, get) {
     saveToFile: async (suggestedName) => {
       const { yaml, lastSaveInfo } = get();
       const parsed = Yaml.parse(yaml);
-      const modelName = (parsed?.semantic_model?.[0]?.name || 'untitled').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const semanticModel = getSemanticModel(normalizeDocument(parsed).document);
+      const modelName = (semanticModel?.name || 'untitled').replace(/[^a-zA-Z0-9_-]/g, '_');
       const suggestedFilename = `${suggestedName || modelName}.yaml`;
       const existingFilename = lastSaveInfo?.filename;
       const result = await fileStorageBackend.saveYamlFile(yaml, suggestedFilename, existingFilename);
@@ -150,7 +158,7 @@ export function defaultStoreConfig(set, get) {
         lastSaveInfo: {
           filename: result?.filename || suggestedFilename,
           timestamp: new Date().toISOString(),
-          modelName: parsed?.semantic_model?.[0]?.name,
+          modelName: semanticModel?.name,
         }
       });
 
@@ -166,7 +174,8 @@ export function defaultStoreConfig(set, get) {
 
   return {
     yaml: initialYaml,
-    yamlParts: Yaml.parse(initialYaml),
+    yamlParts: normalizeDocument(Yaml.parse(initialYaml)).document,
+    compatibility: normalizeDocument(Yaml.parse(initialYaml)).compatibility,
     baselineYaml: initialYaml,
     isDirty: false,
     isMobileSidebarOpen: false,
@@ -178,6 +187,8 @@ export function defaultStoreConfig(set, get) {
     pendingScrollToPos: null,
     currentView: 'form',
     schemaUrl: null,
+    schemaOverrideUrl: null,
+    schemaInfoUrl: null,
     schemaData: null,
     yamlCursorLine: 1,
     lastSaveInfo: null,
@@ -208,8 +219,8 @@ const defaultEditorStore = create()(
         if (state?.yaml) {
           setTimeout(() => {
             try {
-              const yamlParts = Yaml.parse(state.yaml);
-              defaultEditorStore.setState({ yamlParts });
+              const { document: yamlParts, compatibility } = normalizeDocument(Yaml.parse(state.yaml));
+              defaultEditorStore.setState({ yamlParts, compatibility });
             } catch (e) {
               console.warn('Failed to parse yaml during rehydration:', e);
             }
